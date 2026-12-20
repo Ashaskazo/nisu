@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Public catalog, hero slides, collections, feedback gallery, and CMS pages
+    match /hero_slides/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /collections/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /feedback_items/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /pages/{slug} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /coupons/{code} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // User profile, cart, favourites, and saved addresses
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /cart/{itemId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /favourites/{slug} {
+        allow read, write: if isOwner(userId);
+      }
+      match /addresses/{addrId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Orders: readable by owner; creatable by signed-in user or guest
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if request.resource.data.totalInr >= 0;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Abandoned bag recovery tokens
+    match /cart_recoveries/{token} {
+      allow get, create: if true;
+      allow list, update, delete: if false;
+    }
+
+    // Bulk order enquiries (write-only from storefront)
+    match /bulk_enquiries/{id} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+  }
+}
